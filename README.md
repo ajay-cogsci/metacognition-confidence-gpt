@@ -12,7 +12,21 @@ This repository is organized to separate **data generation**, **statistical anal
   This script should be opened first in RStudio.  
   It automatically sets the working directory to the root of this repository.
 
+- `0_config.R`  
+  Central configuration sourced by every analysis script. It defines the list of
+  **agents** (participant groups) that the analyses compare — `Human` and `GPT`
+  reproduce the original study; add a row to include another model as a further
+  agent. Nothing else in the pipeline hardcodes the agent list.
+
 All subsequent scripts assume this directory as the working directory and use **relative paths** throughout.
+
+### Running for models other than GPT
+
+The pipeline can be run faithfully for any model (Claude, Gemini, OpenAI, or an
+OpenRouter/HuggingFace model) and compared against the Human and GPT-4 data. See
+**[`MODELS_HOWTO.md`](MODELS_HOWTO.md)** for the full end-to-end guide. In short:
+generate responses with a provider-agnostic script, grade correctness with an
+LLM judge, tidy to long CSVs, add a row to `0_config.R`, then run folders 2–7.
 
 ---
 
