@@ -1,0 +1,14 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+
+# Excel lock files
+~$*.xlsx
+
+# R
+.Rhistory
+.RData
+.Rproj.user/

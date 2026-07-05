@@ -1,16 +1,30 @@
 #!/usr/bin/env python3
-"""Print first N rows of an XLSX file (sheet 1) to stdout in CSV style.
+"""Run one agent (one participant) of the confidence-judgement experiment.
+
+The script reads the master question file, builds the same Japanese prompt used
+in the original study for each of the 60 trials (20 questions x OP/4P/2P), sends
+it to the configured LLM, and writes the raw answer + parsed answer + confidence
+into one Excel file. This mirrors the original ChatGPT data-generation step, but
+the backend model is now selectable so the experiment can be run faithfully for
+models other than GPT.
+
+Model selection (any provider supported by llm_client.py):
+  export AGENT_PROVIDER=anthropic        # openai | openrouter | anthropic | huggingface
+  export AGENT_MODEL=claude-opus-4-8     # provider-specific model id
+  # API keys are read from the environment or a .env file (see llm_client.py).
+
+Output location / naming (so different models don't overwrite each other):
+  export AGENT_OUTDIR=1_raw_data/claude_raw   # where the xlsx files are written
+  export AGENT_FILE_PREFIX=ChatGPT            # filename prefix (default: ChatGPT)
 
 Usage:
   python3 run_chatgpt_single_agent.py [path_to_xlsx] [nrows] [file_id]
 
-Defaults:
-  path_to_xlsx: ./Questions_with_answer.xlsx
-  nrows: 3 (number of rows to print as sample)
-  file_id: None (used for output filename generation)
+Defaults reproduce the original run exactly: provider=openai, model=gpt-4,
+prefix=ChatGPT, output dir=./raw_responses.
 
-Requires: openpyxl
-Install: pip3 install --user openpyxl
+Requires: openpyxl, requests
+Install: pip3 install --user openpyxl requests
 """
 
 import sys
@@ -19,15 +33,29 @@ from pathlib import Path
 import re
 import time
 
+# Load .env (if present) and the shared provider-agnostic client.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from llm_client import chat as llm_chat, load_dotenv, resolve_provider, resolve_model
+
+load_dotenv()
+
 # If you prefer to hard-code your OpenAI API key (not recommended),
 # place it below as a string. Leave empty to use the environment variable
 # `OPENAI_API_KEY` instead.
 # Example (DO NOT commit real keys to version control):
 # HARD_CODED_OPENAI_API_KEY = "sk-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
 HARD_CODED_OPENAI_API_KEY = None
-SKIP_API_CALL = False  # Set to True to skip calling OpenAI API (for testing)
-TEST_ITER_COUNT = None  # Number of rows to process in iterate_questions
-CHATGPT_VERSION = "gpt-4"
+SKIP_API_CALL = os.getenv("SKIP_API_CALL", "").lower() in ("1", "true", "yes")
+# Number of question rows to process (None = all 60). Set AGENT_MAX_ROWS to a
+# small integer for a quick test run.
+_max_rows_env = os.getenv("AGENT_MAX_ROWS")
+TEST_ITER_COUNT = int(_max_rows_env) if _max_rows_env not in (None, "") else None
+# Backend model/provider (defaults reproduce the original GPT-4 run).
+PROVIDER = resolve_provider(os.getenv("AGENT_PROVIDER"))
+CHATGPT_VERSION = resolve_model(PROVIDER, os.getenv("AGENT_MODEL"))
+# Output directory and filename prefix.
+OUTDIR = os.getenv("AGENT_OUTDIR")  # None -> <script dir>/raw_responses
+FILE_PREFIX = os.getenv("AGENT_FILE_PREFIX", "ChatGPT")
 
 try:
 	from openpyxl import load_workbook
@@ -70,56 +98,29 @@ def load_sheet_to_list(path, max_rows=None):
 
 
 def ask_openai(prompt, model=CHATGPT_VERSION, max_tokens=300):
-	"""Send `prompt` to OpenAI Chat Completions (ChatGPT) and return assistant reply as string.
+	"""Send `prompt` to the configured LLM and return the assistant reply as string.
 
-	Requires: environment variable `OPENAI_API_KEY` to be set.
-	Uses `requests` (install with `pip3 install --user requests`).
+	Despite the historical name, the backend is provider-agnostic: it is chosen
+	via AGENT_PROVIDER / AGENT_MODEL (see llm_client.py). API keys are read from
+	the environment or a .env file. For OpenAI, HARD_CODED_OPENAI_API_KEY is
+	still honoured for quick local testing.
 	"""
-	# Prefer a hard-coded key if provided (useful for quick local testing).
-	# If HARD_CODED_OPENAI_API_KEY is empty, fall back to the environment variable.
-	api_key = HARD_CODED_OPENAI_API_KEY or os.getenv("OPENAI_API_KEY")
-	if not api_key:
-		print("Missing OpenAI API key. Set HARD_CODED_OPENAI_API_KEY in the script or export OPENAI_API_KEY.", file=sys.stderr)
-		print("  export OPENAI_API_KEY=\"sk-...\"", file=sys.stderr)
-		return None
-	if HARD_CODED_OPENAI_API_KEY:
+	if HARD_CODED_OPENAI_API_KEY and PROVIDER == "openai":
 		print("Warning: using hard-coded OpenAI API key from script (do not commit this key).", file=sys.stderr)
-		pass
+		os.environ.setdefault("OPENAI_API_KEY", HARD_CODED_OPENAI_API_KEY)
 
-	try:
-		import requests
-	except Exception:
-		print("Missing dependency: requests. Install with: pip3 install --user requests", file=sys.stderr)
-		return None
-
-	url = "https://api.openai.com/v1/chat/completions"
-	headers = {
-		"Authorization": f"Bearer {api_key}",
-		"Content-Type": "application/json",
-	}
-	payload = {
-		"model": model,
-		"messages": [{"role": "user", "content": prompt}],
-		"max_tokens": max_tokens,
-	}
-
-	try:
-		r = requests.post(url, headers=headers, json=payload, timeout=30)
-		r.raise_for_status()
-		j = r.json()
-		return j["choices"][0]["message"]["content"].strip()
-	except Exception as e:
-		print("Error calling OpenAI API:", e, file=sys.stderr)
-		return None
+	return llm_chat(prompt, provider=PROVIDER, model=model, max_tokens=max_tokens)
 
 def iterate_questions(data):
 	for i, row in enumerate(data, start=0):
 		if i == 0:
 			continue  # Skip header row if present
 		#print("Processing row", i, row)
+		# Process all 60 trials by default. Set AGENT_MAX_ROWS (TEST_ITER_COUNT)
+		# to a small integer for a quick test run. The original script hard-capped
+		# this at 2 rows for development; that cap has been removed so full runs
+		# actually cover every question.
 		if TEST_ITER_COUNT is not None and i > TEST_ITER_COUNT:
-			break
-		if i > 2:
 			break
 		try:
 			answer = None
@@ -191,21 +192,24 @@ def iterate_questions(data):
 def write_data_to_excel(src_path, data, out_path=None, file_id=None):
 	p = Path(src_path)
 
-	results_dir = p.parent / "raw_responses"
+	# Output directory: AGENT_OUTDIR if set, otherwise <script dir>/raw_responses.
+	results_dir = Path(OUTDIR) if OUTDIR else (p.parent / "raw_responses")
 	try:
 		results_dir.mkdir(parents=True, exist_ok=True)
 	except Exception as e:
-		print("Could not create raw_responses directory:", e, file=sys.stderr)
-	
+		print("Could not create output directory:", e, file=sys.stderr)
+
 	# ファイル名を決定（file_id があればゼロ埋め3桁）
+	# Filename prefix defaults to "ChatGPT" (backward compatible); set
+	# AGENT_FILE_PREFIX to a model name to keep runs separate.
 	if file_id is not None:
 		try:
 			num = int(file_id)
-			filename = f"ChatGPT-{num:03d}.xlsx"
+			filename = f"{FILE_PREFIX}-{num:03d}.xlsx"
 		except Exception:
-			filename = "ChatGPT-998.xlsx"
+			filename = f"{FILE_PREFIX}-998.xlsx"
 	else:
-		filename = "ChatGPT-999.xlsx"
+		filename = f"{FILE_PREFIX}-999.xlsx"
 
 
 	# out_path 指定の解釈: None -> Results/filename、
@@ -257,8 +261,11 @@ if __name__ == "__main__":
 
 	# Capture returned data if the caller (or another part of the program)
 	# wants to use it after printing.
+	print(f"[run_agent] provider={PROVIDER} model={CHATGPT_VERSION} "
+	      f"prefix={FILE_PREFIX} outdir={OUTDIR or (Path(path).parent / 'raw_responses')} "
+	      f"max_rows={TEST_ITER_COUNT or 'all'} skip_api={SKIP_API_CALL}", file=sys.stderr)
 	data = get_data(path, nrows)
-	print("\n--- Now iterating questions and asking OpenAI ---\n", file=sys.stderr)
+	print("\n--- Now iterating questions and asking the model ---\n", file=sys.stderr)
 	data = iterate_questions(data)
 	out_file = write_data_to_excel(path, data, file_id=file_id)
 	print("Saved results to", out_file)

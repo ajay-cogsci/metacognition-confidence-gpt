@@ -1,8 +1,10 @@
 #install.packages("tidyverse")
-#library(tidyr)
-#library(purrr)
-#library(dplyr)
-#library(readr)
+library(dplyr)
+library(readr)
+library(ggplot2)
+
+# Agent list, cond_list, cond_label and helpers.
+source("0_config.R")
 # ------------------------------------------------
 # functions
 # ------------------------------------------------
@@ -96,9 +98,6 @@ calc_meta_I <- function(combi, subj, cond){
   print(meta_I_result)
   return(meta_I_result)
 }
-cond_label <- function(x) {
-  if (length(x) == 1) x else "All"
-}
 sweep_cutoff <- function(data, agent, agent_id, condition){
   
   filtered <- data %>%
@@ -172,41 +171,27 @@ sweep_cutoff <- function(data, agent, agent_id, condition){
 }
 
 # ------------------------------------------------
-# meat-I : Agent-level mean
+# meta-I : agent-level sweep over the confidence cutoff
 # ------------------------------------------------
 CORRECTNESS_CONF <- read.csv("4_conf_correct_vs_incorrect/derived_data/all_correctness_confidence_long.csv")
 
 
 # -------------------------------------------------------
-# {Human, GPT}, {2C,4C,OP,All}, {agent:1..87} の全条件でmeta_I算出
-# 最大になるmeta_Iを取得
+# For every present agent, every participant id, and every
+# condition set (2C, 4C, OP, All), sweep the cutoff and store
+# the max meta_I. Each agent uses its own set of participant ids.
 # -------------------------------------------------------
-n_start <- 1 # 1
-n_agent <- 87 # 87
+agent_keys <- agents_present(CORRECTNESS_CONF$Agent)
+out_list <- list()
 
-max_meta_I_table <- data.frame(
-  Agent = character(),
-  AgentID = integer(),
-  Cond = character(),
-  max_meta_I = numeric(),
-  max_meta_Ir2 = numeric()
-)
-
-param <- expand.grid(
-  c_type = 1:4,
-  a_type = c("Human", "GPT"),
-  id = n_start:n_agent
-)
-
-cond_list <- list(c("2C"), c("4C"), c("OP"), c("2C", "4C","OP") )
-out_list <- vector("list", nrow(param))
-
-for (k in seq_len(nrow(param))) {
-  c_type <- cond_list[[ param$c_type[k] ]]
-  a_type <- param$a_type[k]
-  id     <- param$id[k]
-  print(paste(a_type,id,c_type ))
-  
-  out_list[[k]] <- sweep_cutoff(CORRECTNESS_CONF, a_type, id, c_type)
+for (a_type in agent_keys) {
+  ids <- sort(unique(CORRECTNESS_CONF$AgentID[CORRECTNESS_CONF$Agent == a_type]))
+  for (id in ids) {
+    for (c_type in cond_list) {
+      print(paste(a_type, id, paste(c_type, collapse = "")))
+      out_list[[length(out_list) + 1L]] <-
+        sweep_cutoff(CORRECTNESS_CONF, a_type, id, c_type)
+    }
+  }
 }
 
