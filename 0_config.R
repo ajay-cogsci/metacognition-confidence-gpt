@@ -67,11 +67,20 @@ agent_color_scale <- function(...) ggplot2::scale_color_manual(values = AGENT_CO
 # skipped with a message so the pipeline runs before every model is generated.
 load_agent_long <- function(kind, base = "1_raw_data/derived_data") {
   stopifnot(kind %in% c("correctness", "confidence"))
+  # Keep only the standard columns so agents with extra helper columns (e.g.
+  # the human confidence file carries a "row" column) bind cleanly.
+  value_col <- if (kind == "correctness") "Correctness" else "Confidence"
+  keep <- c("Agent", "AgentID", "Cond", "Qnum", value_col)
   parts <- list()
   for (i in seq_len(nrow(AGENTS))) {
     f <- file.path(base, AGENTS$dir[i], paste0(kind, "_long.csv"))
     if (file.exists(f)) {
-      parts[[length(parts) + 1L]] <- utils::read.csv(f, stringsAsFactors = FALSE)
+      d <- utils::read.csv(f, stringsAsFactors = FALSE)
+      missing <- setdiff(keep, names(d))
+      if (length(missing)) {
+        stop(sprintf("%s is missing column(s): %s", f, paste(missing, collapse = ", ")))
+      }
+      parts[[length(parts) + 1L]] <- d[, keep]
     } else {
       message(sprintf("[config] skipping agent '%s': %s not found",
                       AGENTS$key[i], f))

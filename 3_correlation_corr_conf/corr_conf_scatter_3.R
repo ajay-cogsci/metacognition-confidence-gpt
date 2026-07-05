@@ -53,6 +53,9 @@ calc_pearson(merged_df_s, "s", sink_flag)
 calc_lm <- function(merged_df, s_or_a, sink_flag = FALSE){
 
   keys <- agents_present(merged_df$Agent)
+  # Order Agent by the config (Human first) so the interaction model uses the
+  # same reference level as the original analysis.
+  merged_df$Agent <- factor(merged_df$Agent, levels = keys)
 
   if (sink_flag) {
     print("sink flag: ON")
