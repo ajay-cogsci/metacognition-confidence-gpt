@@ -22,11 +22,18 @@ All subsequent scripts assume this directory as the working directory and use **
 
 ### Running for models other than GPT
 
-The pipeline can be run faithfully for any model (Claude, Gemini, OpenAI, or an
-OpenRouter/HuggingFace model) and compared against the Human and GPT-4 data. See
-**[`MODELS_HOWTO.md`](MODELS_HOWTO.md)** for the full end-to-end guide. In short:
-generate responses with a provider-agnostic script, grade correctness with an
-LLM judge, tidy to long CSVs, add a row to `0_config.R`, then run folders 2–7.
+There are two ways to run this study for models beyond GPT:
+
+- **Python pipeline (recommended)** — a single uniform pipeline that ports every
+  R analysis to Python and runs generation + grading + all analyses for many
+  models with one command (`python -m metacog all`), driven by `models.yaml`.
+  See **[`PIPELINE.md`](PIPELINE.md)**. It was validated to reproduce the R
+  results (exact or within <1% on the affected ANOVA within-effects).
+
+- **R workflow** — the original R scripts, made model-agnostic via `0_config.R`.
+  See **[`MODELS_HOWTO.md`](MODELS_HOWTO.md)**.
+
+Both share the same provider-agnostic generation and LLM-as-judge grading.
 
 ---
 

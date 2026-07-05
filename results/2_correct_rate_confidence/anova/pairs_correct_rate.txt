@@ -1,0 +1,22 @@
+       Source        SS  df  ...         p_unc  err_df    err_MS
+0       Agent  4.422993   1  ...  3.592810e-34     172  0.018669
+1        Cond  2.736676   2  ...  2.284825e-86     344  0.003705
+2  Agent:Cond  0.420412   2  ...  5.084978e-22     344  0.003705
+
+[3 rows x 8 columns]
+
+
+# Agent (between) pairwise (Bonferroni)
+  Contrast      A    B  Paired  ...  alternative         p_unc       BF10    hedges
+0    Agent  Human  GPT   False  ...    two-sided  1.589360e-53  8.069e+49 -1.516358
+
+[1 rows x 11 columns]
+
+
+# Cond (within) pairwise (Bonferroni)
+  Contrast   A   B  Paired  ...        p_corr  p_adjust       BF10    hedges
+0     Cond  2C  4C    True  ...  1.000000e+00      bonf      0.087 -0.012869
+1     Cond  2C  OP    True  ...  1.816707e-43      bonf  3.591e+40  1.059366
+2     Cond  4C  OP    True  ...  5.046100e-42      bonf  1.341e+39  1.068132
+
+[3 rows x 13 columns]

@@ -1,6 +1,9 @@
 # Secrets
 .env
 
+# Generated model raw data (regenerate via the pipeline; may be license-restricted)
+1_raw_data/*_raw/
+
 # Python
 __pycache__/
 *.pyc

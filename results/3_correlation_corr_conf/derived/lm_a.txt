@@ -1,0 +1,32 @@
+## Agent-level: Mean_conf ~ Mean_CR * Agent
+                            OLS Regression Results                            
+==============================================================================
+Dep. Variable:                     _y   R-squared:                       0.707
+Model:                            OLS   Adj. R-squared:                  0.705
+Method:                 Least Squares   F-statistic:                     415.6
+Date:                Sun, 05 Jul 2026   Prob (F-statistic):          1.97e-137
+Time:                        06:38:42   Log-Likelihood:                -1955.5
+No. Observations:                 522   AIC:                             3919.
+Df Residuals:                     518   BIC:                             3936.
+Df Model:                           3                                         
+Covariance Type:            nonrobust                                         
+===================================================================================
+                      coef    std err          t      P>|t|      [0.025      0.975]
+-----------------------------------------------------------------------------------
+Intercept          29.0220      2.684     10.812      0.000      23.749      34.295
+C(_g)[T.GPT]       51.7626      9.734      5.318      0.000      32.641      70.885
+_x                 56.1429      3.952     14.206      0.000      48.379      63.907
+_x:C(_g)[T.GPT]   -39.1231     11.746     -3.331      0.001     -62.199     -16.047
+==============================================================================
+Omnibus:                       39.297   Durbin-Watson:                   2.029
+Prob(Omnibus):                  0.000   Jarque-Bera (JB):              168.131
+Skew:                           0.065   Prob(JB):                     3.10e-37
+Kurtosis:                       5.777   Cond. No.                         49.8
+==============================================================================
+
+Notes:
+[1] Standard Errors assume that the covariance matrix of the errors is correctly specified.
+
+# Per-agent slopes (Mean_conf ~ Mean_CR):
+  Human: beta = 56.1429
+  GPT: beta = 17.0198

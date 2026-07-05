@@ -1,0 +1,14 @@
+# AUROC mixed ANOVA (dropped 4 subjects lacking a condition)
+       Source        SS  df  ...         p_unc  err_df    err_MS
+0       Agent  1.836369   1  ...  7.776220e-18     165  0.019592
+1        Cond  4.003587   2  ...  9.582674e-54     330  0.011073
+2  Agent:Cond  3.591791   2  ...  8.760137e-50     330  0.011073
+
+[3 rows x 8 columns]
+
+
+# Agent pairwise (Bonferroni)
+  Contrast    A      B  Paired  ...  alternative         p_unc       BF10    hedges
+0    Agent  GPT  Human   False  ...    two-sided  1.020137e-14  6.312e+11 -0.703471
+
+[1 rows x 11 columns]

@@ -1,0 +1,18 @@
+# 3-way split-plot ANOVA (dropped 3 subjects with incomplete cells)
+                   Source             SS  df  ...         p_unc  err_df      err_MS
+0                   Agent  262753.915808   1  ...  4.551400e-53     169  512.341702
+1             Correctness   67648.124081   1  ...  5.420885e-53     169  132.269282
+2                    Cond   15178.147018   2  ...  5.557132e-31     338   88.021942
+3       Agent:Correctness   34882.421098   1  ...  2.454571e-36     169  132.269282
+4              Agent:Cond    4539.705108   2  ...  3.776477e-11     338   88.021942
+5        Correctness:Cond    9465.965920   2  ...  1.777521e-33     338   49.798293
+6  Agent:Correctness:Cond    2560.250539   2  ...  4.051979e-11     338   49.798293
+
+[7 rows x 8 columns]
+
+
+# Correct vs Incorrect within each Agent x Cond (Bonferroni)
+      Contrast  A  B  Paired  ...  alternative         p_unc       BF10    hedges
+0  Correctness  0  1    True  ...    two-sided  4.191125e-30  7.686e+26 -0.801399
+
+[1 rows x 11 columns]
